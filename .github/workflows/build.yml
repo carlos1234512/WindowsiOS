@@ -1,0 +1,41 @@
+name: Build WindowsiOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Inspect and Build Unsigned IPA
+        run: |
+          SCHEME=$(xcodebuild -list -json | python3 -c "import sys, json; data=json.load(sys.stdin); print(data.get('project', data.get('workspace', {})).get('schemes', ['WindowsiOS'])[0])")
+          echo "Compilando esquema: $SCHEME"
+          xcodebuild \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build \
+            CONFIGURATION_BUILD_DIR="$PWD/build_out"
+
+          mkdir -p Payload
+          cp -r "$PWD/build_out/"*.app Payload/
+          zip -r WindowsiOS.ipa Payload
+
+      - name: Upload WindowsiOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: WindowsiOS-IPA
+          path: WindowsiOS.ipa
+
